@@ -1,6 +1,8 @@
 # Wood plank quality control system
 ## On AI vision based wood plank quality control system, with AI model training, defect detection, Siemens PLC Simulation (using S7 protocol) and statistic webpage that works in real time.
 
+[Latviešu valodā README](README-LV.md)
+
 ### Default PLC server port is set to 1102.
 ### Default PLC stats website is on http://127.0.0.1:5000
 ### Used Python 3.15
@@ -45,3 +47,5 @@ In project there is folder called "photos". Inside photos folder, there are two 
 There are two options how to start everything - manually and automatically.
 The easiest option is automatically for that just start **start_all.py** script.
 For manual starting, you have to start **plc_server.py** first, then choose which vision client want to use, fake just takes images from folder to test and real turns on camera on your laptop or IP, for instance we will use **vision_client_fake.py** and then you can also start **website/app.py** to see realtime stats about results. If you decide to use real client, then, please change camera or IP in **vision_client_real.py** script lines 54-56.
+
+![Statistics website](demo_pictures/website-screenshot.png)
