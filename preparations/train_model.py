@@ -102,5 +102,5 @@ for epoch in range(EPOCHS):
 
     if acc>=best_acc:
         best_acc=acc
-        torch.save(model.state_dict(), "plank_model.pth")
+        torch.save(model.state_dict(), "..", "plank_model.pth")
         print(f"Labākais modelis saglabāts ar precizitāti: {best_acc:.4f}\n")

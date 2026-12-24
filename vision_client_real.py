@@ -1,7 +1,10 @@
 import cv2
 from ai_model import predict_image
+from s7 import Client, util
 
 ALLOWED_MARGIN = 0.01
+
+client = Client()
 
 def crop_delis(image):
     merogs_x=400/image.shape[1]
@@ -26,6 +29,12 @@ def crop_delis(image):
             continue
         if area/(W*H)<0.02:
             continue
+
+        _, (rect_w, rect_h), _ = cv2.minAreaRect(cnt)
+        fill = area/(rect_w*rect_h)
+        if fill<0.85:
+            continue
+
         if area>best_area:
             best_area=area
             best=cnt
@@ -43,10 +52,16 @@ for i in range(10):
 CAMERA_ID=0
 
 #cap=cv2.VideoCapture(CAMERA_ID, cv2.CAP_DSHOW)
-cap=cv2.VideoCapture("http://10.144.169.207:4747/video")
+#cap=cv2.VideoCapture("http://10.144.169.207:4747/video")
+cap=cv2.VideoCapture("http://192.168.88.11:4747/video")
 cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
 cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920)
 cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
+
+def send_command(part_id, verdict):
+    client.db_write(1, 0, verdict.to_bytes(2, byteorder='big'))
+    client.db_write(1, 2, part_id.to_bytes(2, byteorder='big'))
+    client.db_write(1, 4, (1).to_bytes(1, byteorder='big'))
 
 def crop_rotated(img, rect):
     (cx, cy), (w, h), ang = rect
@@ -63,14 +78,23 @@ def crop_rotated(img, rect):
     return rot[y0:y1, x0:x1]
 
 try:
+    client.connect("127.0.0.1", 0, 1, tcp_port=1102)
     if not cap.isOpened():
         print("Kamera nav pieejama.")
         exit(1)
+
+    results=[]
+    new_plank=True
+    empty_frames=0
     while True:
         ok, frame=cap.read()
         if not ok:
             print("Neizdevās nolasīt kadru no kameras.")
             break
+
+        data=client.db_read(2,0,10)
+        waiting=util.get_bool(data, 4, 1)
+        part_id=util.get_int(data, 6)
 
         cropped_frame, merogs_x, merogs_y, thresh, best=crop_delis(frame)
         if best is not None:
@@ -82,8 +106,24 @@ try:
             h /= merogs_y
             plank = crop_rotated(frame, ((cx, cy), (w, h), ang))
             result = predict_image(plank)
+
+            empty_frames=0
+            if waiting and new_plank:
+                results.append(result)
+                if len(results)==5:
+                    verdict=1 if results.count(1) >= 3 else 2
+                    send_command(part_id, verdict)
+                    results = []
+                    new_plank=False
+
             cv2.putText(cropped_frame, "PASS" if result == 1 else "REJECT", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0) if result == 1 else (0, 0, 255), 2)
             cv2.imshow("Delis", plank)
+        else:
+            empty_frames+=1
+            if empty_frames>=10:
+                new_plank=True
+                results=[]
+
         cv2.imshow("Kamera", cropped_frame)
         cv2.imshow("Maska", thresh)
 
@@ -93,3 +133,4 @@ try:
 finally:
     cap.release()
     cv2.destroyAllWindows()
+    client.disconnect()
