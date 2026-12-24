@@ -3,9 +3,9 @@ import random
 import shutil
 import glob
 
-deli_mape_dir = os.path.join(os.path.dirname(__file__), "DELI_Train", "DELI")
+deli_mape_dir = os.path.join(os.path.dirname(__file__), "..", "photos", "DELI_Train", "DELI")
 l_segments_dir = os.path.join(deli_mape_dir, "..", "L_segments")
-dataset_dir = os.path.join(os.path.dirname(__file__), "dataset")
+dataset_dir = os.path.join(os.path.dirname(__file__), "..", "dataset")
 
 if os.path.exists(dataset_dir):
     shutil.rmtree(dataset_dir)

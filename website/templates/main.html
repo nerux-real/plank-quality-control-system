@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+    <meta charset="utf-8">
+    <title>Dēļu kvalitātes kontrole</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='main.css') }}">
+</head>
+<body class="offline">
+    <header>
+        <h1>Dēļu kvalitātes kontrole</h1>
+        <span id="status">Ielādē...</span>
+    </header>
+
+    <main>
+        <p id="fault" hidden></p>
+
+        <section>
+            <h2>Līnija</h2>
+            <svg id="line" viewBox="0 0 800 190">
+                <rect class="belt" x="20" y="110" width="760" height="16"/>
+                <circle class="roller" cx="40" cy="138" r="9"/>
+                <circle class="roller" cx="220" cy="138" r="9"/>
+                <circle class="roller" cx="400" cy="138" r="9"/>
+                <circle class="roller" cx="580" cy="138" r="9"/>
+                <circle class="roller" cx="760" cy="138" r="9"/>
+
+                <rect class="device" x="220" y="30" width="60" height="28"/>
+                <rect class="device" x="240" y="58" width="20" height="10"/>
+                <rect class="plank" id="plank-inspection" x="195" y="92" width="110" height="18"/>
+                <text x="250" y="175">Pārbaude</text>
+
+                <rect class="device" id="pusher" x="535" y="30" width="30" height="40"/>
+                <rect class="plank" id="plank-gate" x="495" y="92" width="110" height="18"/>
+                <text x="550" y="175">Vārti / stūmējs</text>
+            </svg>
+        </section>
+
+        <div class="columns">
+            <section>
+                <h2>Kvalitāte</h2>
+                <div class="numbers">
+                    <div><strong id="passed">-</strong>Izlaisti</div>
+                    <div><strong id="rejected">-</strong>Izstumti</div>
+                    <div><strong id="rate">-</strong>Izlaisto īpatsvars</div>
+                </div>
+                <div class="quality-bar">
+                    <div id="bar-passed"></div>
+                    <div id="bar-rejected"></div>
+                </div>
+            </section>
+
+            <section>
+                <h2>Stāvoklis</h2>
+                <table>
+                    <tr><th>Līnija</th><td id="line-state">-</td></tr>
+                    <tr><th>Gaida rezultātu</th><td id="waiting-part">-</td></tr>
+                    <tr><th>Pēdējā detaļa</th><td id="last-part">-</td></tr>
+                    <tr><th>Pēdējais rezultāts</th><td id="last-result">-</td></tr>
+                    <tr><th>Komanda pieņemta</th><td id="cmd-ack">-</td></tr>
+                    <tr><th>Heartbeat</th><td id="heartbeat">-</td></tr>
+                </table>
+            </section>
+        </div>
+
+        <section>
+            <h2>Dēļi pēdējās 5 minūtēs</h2>
+            <p class="legend">
+                <span class="key good"></span>Izlaisti
+                <span class="key bad"></span>Izstumti
+                <span id="chart-max"></span>
+            </p>
+            <div id="chart"></div>
+            <div class="chart-axis"><span>pirms 5 min</span><span>tagad</span></div>
+        </section>
+    </main>
+
+    <script>
+        // kodi no DB2 tabulas
+        const lineStates = ["Apturēta", "Darbojas", "Kļūda", "Avārijas stop"];
+        const results = ["-", "Izlaista", "Izstumta", "Palaista garām"];
+        const faults = ["", "Komanda nokavēta", "Nezināma detaļa", "Izstumšana neizdevās", "Nezināma komanda"];
+
+        let passedBars = Array(30).fill(0);
+        let rejectedBars = Array(30).fill(0);
+        let oldStats = null;
+        let sameHeartbeat = 0;
+
+        function setText(id, text) {
+            document.getElementById(id).textContent = text;
+        }
+
+        function setStatus(text, ok) {
+            setText("status", text);
+            document.body.className = ok ? "" : "offline";
+        }
+
+        function showTable(stats) {
+            setText("line-state", lineStates[stats.line_state] || stats.line_state);
+            setText("waiting-part", stats.waiting_part_id || "Neviena");
+            setText("last-part", stats.last_part_id);
+            setText("last-result", results[stats.last_result] || stats.last_result);
+            setText("cmd-ack", stats.cmd_ack ? "Jā" : "Nē");
+            setText("heartbeat", stats.heartbeat);
+        }
+
+        function showQuality(stats) {
+            const total = stats.count_passed + stats.count_rejected;
+            setText("passed", stats.count_passed);
+            setText("rejected", stats.count_rejected);
+
+            if (total > 0) {
+                const percent = stats.count_passed / total * 100;
+                setText("rate", percent.toFixed(1) + " %");
+                document.getElementById("bar-passed").style.width = percent + "%";
+                document.getElementById("bar-rejected").style.width = (100 - percent) + "%";
+            }
+        }
+
+        function showLine(stats) {
+            document.getElementById("plank-inspection").classList.toggle("visible", stats.part_at_inspection);
+            document.getElementById("plank-gate").classList.toggle("visible", stats.part_at_gate);
+            document.getElementById("pusher").classList.toggle("active", stats.pusher_active);
+        }
+
+        function showFault(stats) {
+            let text = "";
+            if (stats.line_state >= 2) {
+                text = "Līnija: " + (lineStates[stats.line_state] || stats.line_state) + ". ";
+            }
+            if (stats.fault_code != 0) {
+                text += "Kļūda " + stats.fault_code + ": " + (faults[stats.fault_code] || "nezināms kods");
+            }
+            setText("fault", text);
+            document.getElementById("fault").hidden = text == "";
+        }
+
+        function countPlanks(stats) {
+            if (oldStats) {
+                const passed = stats.count_passed - oldStats.count_passed;
+                const rejected = stats.count_rejected - oldStats.count_rejected;
+                // negatīvs, ja PLC skaitītāji ir atiestatīti
+                if (passed > 0) passedBars[29] += passed;
+                if (rejected > 0) rejectedBars[29] += rejected;
+            }
+            oldStats = stats;
+        }
+
+        function drawChart() {
+            let max = 1;
+            for (let i = 0; i < 30; i++) {
+                max = Math.max(max, passedBars[i] + rejectedBars[i]);
+            }
+
+            let html = "";
+            for (let i = 0; i < 30; i++) {
+                html += '<div class="bar">';
+                html += '<div class="bad" style="height:' + rejectedBars[i] / max * 100 + '%"></div>';
+                html += '<div class="good" style="height:' + passedBars[i] / max * 100 + '%"></div>';
+                html += '</div>';
+            }
+            document.getElementById("chart").innerHTML = html;
+            setText("chart-max", "Maks.: " + max + " dēļi 10 sekundēs");
+        }
+
+        // ik pēc 10 sekundēm sākas jauns stabiņš
+        function nextBar() {
+            passedBars.shift();
+            passedBars.push(0);
+            rejectedBars.shift();
+            rejectedBars.push(0);
+            drawChart();
+        }
+
+        async function update() {
+            try {
+                const response = await fetch("/api/stats");
+                const data = await response.json();
+
+                if (!data.connected) {
+                    setStatus("Nav savienojuma ar PLC", false);
+                    return;
+                }
+
+                const stats = data.stats;
+                if (oldStats && stats.heartbeat == oldStats.heartbeat) {
+                    sameHeartbeat++;
+                } else {
+                    sameHeartbeat = 0;
+                }
+
+                if (sameHeartbeat >= 25) {
+                    setStatus("PLC neatbild", false);
+                } else {
+                    setStatus("PLC savienots", true);
+                }
+
+                showTable(stats);
+                showQuality(stats);
+                showLine(stats);
+                showFault(stats);
+                countPlanks(stats);
+                drawChart();
+            } catch (e) {
+                console.log(e);
+                setStatus("Serveris neatbild", false);
+            }
+        }
+
+        update();
+        setInterval(update, 200);
+        setInterval(nextBar, 10000);
+    </script>
+</body>
+</html>

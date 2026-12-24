@@ -28,8 +28,8 @@ val_transform = v2.Compose([
     v2.Normalize(MEAN, STD),
 ])
 
-train_path = os.path.join(os.path.dirname(__file__),"dataset", "train")
-val_path = os.path.join(os.path.dirname(__file__), "dataset", "val")
+train_path = os.path.join(os.path.dirname(__file__), "..", "dataset", "train")
+val_path = os.path.join(os.path.dirname(__file__), "..", "dataset", "val")
 
 if not os.path.exists(train_path) or not os.path.exists(val_path):
     raise FileNotFoundError(f"Treniņu datu mape '{train_path}' neeksistē. Sākumā jāizpilda 'prepare_dataset.py' skripts, lai sagatvotu datu kopu.")

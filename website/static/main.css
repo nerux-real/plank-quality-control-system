@@ -1,0 +1,83 @@
+/* main lapa */
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 15px;
+    color: #222;
+    background: #e9e9e6;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 12px 24px;
+    color: #fff;
+    background: #2f3a40;
+}
+
+h1 { margin: 0; font-size: 20px; }
+h2 { margin: 0 0 12px; font-size: 16px; }
+
+#status { padding: 5px 10px; background: #2e7d4f; }
+.offline #status { background: #b3372b; }
+.offline section { opacity: 0.5; }
+
+main { max-width: 1000px; margin: 20px auto; padding: 0 16px; }
+
+section {
+    margin-bottom: 16px;
+    padding: 16px;
+    background: #fff;
+    border: 1px solid #c4c4be;
+}
+
+#fault {
+    margin: 0 0 16px;
+    padding: 12px 16px;
+    font-weight: bold;
+    color: #fff;
+    background: #b3372b;
+}
+
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* līnijas shēma */
+#line { display: block; width: 100%; }
+#line text { font-size: 15px; text-anchor: middle; fill: #222; }
+.belt { fill: #555; }
+.roller { fill: #999; }
+.device { fill: #7b878d; }
+.plank { fill: none; stroke: #bbb; stroke-dasharray: 4; }
+.plank.visible { fill: #c89b5e; stroke: #80592a; stroke-dasharray: none; }
+#pusher { transition: transform 0.2s; }
+#pusher.active { fill: #b3372b; transform: translateY(20px); }
+
+/* kvalitātes logs */
+.numbers { display: flex; justify-content: space-between; margin-bottom: 20px; }
+.numbers strong { display: block; font-size: 30px; }
+.quality-bar { display: flex; height: 26px; background: #ddd; }
+#bar-passed, .good { background: #2e7d4f; }
+#bar-rejected, .bad { background: #b3372b; }
+
+/* stāvokļu tabula */
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 7px 0; border-bottom: 1px solid #ddd; }
+th { font-weight: normal; text-align: left; }
+td { font-weight: bold; text-align: right; }
+
+/* diagramma */
+.legend { margin: 0 0 10px; font-size: 13px; }
+.key { display: inline-block; width: 11px; height: 11px; margin: 0 4px 0 10px; }
+.key:first-child { margin-left: 0; }
+#chart-max { float: right; color: #555; }
+#chart { display: flex; gap: 3px; height: 150px; border-bottom: 1px solid #555; }
+.bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; }
+.chart-axis { display: flex; justify-content: space-between; margin-top: 5px; font-size: 13px; color: #555; }
+
+@media (max-width: 700px) {
+    .columns { grid-template-columns: 1fr; gap: 0; }
+}
